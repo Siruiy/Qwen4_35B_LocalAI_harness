@@ -1,0 +1,5 @@
+# Web UI dependencies for the Local Hybrid Coding Agent.
+# The agent core itself (agent/core.py, agent/local_agent.py) needs only the
+# Python standard library; these packages are required by the Web UI only.
+fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0

@@ -1,0 +1,13 @@
+tools/llama-qwen4-cuda/
+tools/llama-qwen4-vulkan/
+tools/llama-qwen4/
+models/**
+!models/.gitkeep
+history/**
+!history/.gitkeep
+logs/**
+!logs/.gitkeep
+workspace/**
+!workspace/.gitkeep
+__pycache__/
+*.py[cod]

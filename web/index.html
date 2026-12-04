@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f151d'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%234cc2c9'%3E%E2%97%88%3C/text%3E%3C/svg%3E">
+<title>Local AI Agent · 本地混合编程工作台</title>
+<link rel="stylesheet" href="/styles.css?v=1.0.0">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◈</span>
+    <div class="brand-text">
+      <h1>Local AI Agent</h1>
+      <p>Qwen4 35B · 完全本地</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="model-pills" id="modelPills">
+      <span class="pill" data-role="executor" title="Qwen4 35B：对话 / 工具调用"><i class="dot"></i><span class="pill-text">Qwen4 35B</span><b>检查中</b></span>
+    </div>
+    <button id="btnPanels" class="icon-btn" title="显示 / 隐藏侧栏" aria-label="显示或隐藏侧栏">▥</button>
+    <button id="btnWorkspace" class="icon-btn" title="Workspace 文件" aria-label="Workspace 文件">📁</button>
+    <button id="btnHistory" class="icon-btn" title="历史会话" aria-label="历史会话">🗂</button>
+    <button id="btnSettings" class="icon-btn" title="生成设置（思考过程 / 输出上限）" aria-label="生成设置">⚙</button>
+    <button id="btnReset" class="btn ghost" title="清空对话历史（需确认）">重置会话</button>
+  </div>
+</header>
+
+<div class="settings-pop hidden" id="settingsPop" role="dialog" aria-label="生成设置">
+  <h3>生成设置</h3>
+  <label class="set-row">
+    <input type="checkbox" id="setThinking">
+    <span>启用模型思考<small>关闭后更快、更省 token，但没有思考内容</small></span>
+  </label>
+  <label class="set-row">
+    <input type="checkbox" id="setWeb" checked>
+    <span>允许联网检索<small>web_search 搜索网页，fetch_url 读取公开页面；禁止内网地址</small></span>
+  </label>
+  <label class="set-row">
+    <input type="checkbox" id="setShowReasoning">
+    <span>显示思考过程<small>仅影响界面显示，不改变模型行为</small></span>
+  </label>
+  <label class="set-field">
+    <span>思考预算（字符，0=不限）</span>
+    <input type="number" id="setThinkingBudget" min="0" max="50000" step="100" value="2500" list="thinkingBudgetPresets">
+  </label>
+  <datalist id="thinkingBudgetPresets">
+    <option value="800">简短</option>
+    <option value="2500">标准</option>
+    <option value="6000">深入</option>
+    <option value="0">不限</option>
+  </datalist>
+  <label class="set-field">
+    <span>思考强度</span>
+    <input type="range" id="setEffort" min="0" max="3" step="1" value="2">
+  </label>
+  <div class="effort-labels"><span>关闭</span><span>低</span><span>高</span><span>极高</span></div>
+  <label class="set-field">
+    <span>温度</span>
+    <input type="number" id="setTemperature" min="0" max="2" step="0.1" title="0.2 稳定，0.7 平衡，1.0 创作">
+  </label>
+  <label class="set-field">
+    <span>输出上限</span>
+    <input type="number" id="setExecutorMax" min="256" max="48896" step="256">
+  </label>
+  <p class="set-hint" id="setHint">上下文 65536 tokens。上限越大越慢；超出上下文时会自动下调。设置对下一个任务生效。</p>
+  <div class="set-actions">
+    <button id="btnSaveSettings" class="btn primary small">保存</button>
+    <button id="btnCloseSettings" class="btn small">关闭</button>
+  </div>
+</div>
+
+<main class="layout" id="layout">
+  <aside class="panel left" id="leftPanel">
+    <div class="panel-head">
+      <h2>History</h2>
+      <div class="panel-actions">
+        <button id="btnRefreshHistory" class="icon-btn" title="刷新历史会话" aria-label="刷新历史会话">⟳</button>
+      </div>
+    </div>
+    <div class="history-panel" id="historyPanel">
+      <div class="history-bulk">
+        <label class="bulk-check"><input type="checkbox" id="historyPanelSelectAll"> 全选</label>
+        <button id="btnPanelDeleteSelected" class="btn danger small" disabled>删除选中</button>
+      </div>
+      <div id="historyPanelList" class="history-panel-list">
+        <div class="muted pad">加载中…</div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="chat" aria-label="对话">
+    <div class="chat-scroll" id="chatScroll">
+      <div id="messages" class="messages"></div>
+    </div>
+
+    <div class="composer">
+      <div class="auto-banner hidden" id="autoApproveBanner">
+        ⚠ 本次任务已开启自动批准：文件写入与 Shell 命令不再逐次询问（仍限定在 Workspace 内，全部写入审计日志）。
+      </div>
+      <div class="composer-status" id="composerStatus" aria-live="polite">正在连接后端…</div>
+      <textarea id="input" rows="1" placeholder="描述你的任务…（Enter 发送，Shift+Enter 换行）"
+                aria-label="任务输入" spellcheck="false"></textarea>
+      <div class="input-meter" id="inputMeter"><span id="inputMeterText">0 字</span></div>
+      <div class="composer-bar">
+        <div class="send-group">
+          <label class="auto-toggle" title="本次任务内自动批准文件写入与命令（有审计日志）">
+            <input type="checkbox" id="autoApprove">
+            <span>本次自动批准</span>
+          </label>
+          <span class="conn" id="connState">连接中</span>
+          <button id="btnStop" class="btn danger hidden" title="停止当前任务">停止</button>
+        <button id="btnSend" class="btn primary" title="发送任务（Enter）">发送</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel right" id="rightPanel">
+    <div class="panel-head">
+      <h2>Agent Monitor</h2>
+      <div class="panel-actions">
+        <button id="btnAbort" class="btn ghost small hidden" title="拒绝所有待审批操作，让任务结束">中止</button>
+      </div>
+    </div>
+
+    <div class="monitor">
+      <div class="mon-block">
+        <div class="mon-row"><span>Qwen4 35B</span><span class="status" id="executorStatus">—</span></div>
+      </div>
+
+      <div class="mon-block">
+        <div class="mon-row"><span>任务状态</span><b id="monTaskStatus">空闲</b></div>
+        <div class="mon-row"><span>执行阶段</span><b id="monPhase">—</b></div>
+        <div class="mon-row"><span>任务 ID</span><code id="monTaskId">—</code></div>
+        <div class="mon-row"><span>工具调用</span><b id="monTools">0</b></div>
+        <div class="mon-row"><span>耗时</span><b id="monElapsed">—</b></div>
+        <div class="mon-row"><span>生成速度</span><b id="monSpeed">—</b></div>
+        <div class="mon-row"><span>Prompt / 生成</span><b id="monTokens">—</b></div>
+        <div class="mon-row"><span>输出上限</span><b id="monLimit">—</b></div>
+        <div class="budget">
+          <div class="budget-bar"><i id="monBudgetBar"></i></div>
+          <span id="monBudgetText">—</span>
+        </div>
+      </div>
+
+      <div class="mon-block">
+        <div class="mon-label">任务阶段</div>
+        <ol class="phases" id="phaseList">
+          <li data-phase="executing"><i></i>模型正在执行</li>
+          <li data-phase="waiting_approval"><i></i>等待用户审批</li>
+          <li data-phase="done"><i></i>任务完成 / 失败</li>
+        </ol>
+      </div>
+
+      <div class="mon-block">
+        <div class="mon-label">最近错误</div>
+        <div class="mon-error" id="monError">无</div>
+      </div>
+
+      <div class="mon-block">
+        <div class="mon-label">待审批 <span class="badge" id="pendingCount">0</span></div>
+        <div id="pendingList" class="pending-list"><span class="muted">无</span></div>
+      </div>
+
+      <div class="mon-block footer-note">
+        文件写入与 Shell 命令必须逐次人工批准，不存在自动批准。
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="modal-backdrop hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        <h3 id="modalTitle">文件</h3>
+        <code id="modalPath"></code>
+      </div>
+      <div class="modal-actions">
+        <button id="btnSaveFile" class="btn primary small">保存</button>
+        <button id="btnCloseModal" class="icon-btn" aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div id="modalNotice" class="notice hidden"></div>
+    <textarea id="editor" spellcheck="false" aria-label="文件内容"></textarea>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+  <div class="modal history-modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        <h3 id="historyTitle">历史会话</h3>
+        <code>history/ · 自动保存，可恢复继续</code>
+      </div>
+      <div class="modal-actions">
+        <button id="btnHistorySelectAll" class="btn small" data-all="0" title="全选 / 取消全选">全选</button>
+        <button id="btnHistoryDeleteSelected" class="btn danger small" disabled>删除选中</button>
+        <button id="btnHistoryRefresh" class="icon-btn" title="刷新" aria-label="刷新">⟳</button>
+        <button id="btnHistoryClose" class="icon-btn" aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div class="history-body">
+      <div class="history-list" id="historyList"><div class="muted pad">加载中…</div></div>
+      <div class="history-detail" id="historyDetail"><div class="muted pad">选择左侧会话查看</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="workspaceModal" role="dialog" aria-modal="true" aria-labelledby="workspaceTitle">
+  <div class="modal workspace-modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        <h3 id="workspaceTitle">Workspace</h3>
+        <code id="workspacePath">workspace/</code>
+      </div>
+      <div class="modal-actions">
+        <button id="btnWorkspaceRefresh" class="icon-btn" title="刷新文件树" aria-label="刷新文件树">⟳</button>
+        <button id="btnWorkspaceClose" class="icon-btn" aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div class="workspace-body">
+      <div id="workspaceTree" class="file-tree" role="tree" aria-label="Workspace 文件树">
+        <div class="muted pad">加载中…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="/app.js?v=1.0.0"></script>
+</body>
+</html>
