@@ -14,12 +14,12 @@
     <span class="logo" aria-hidden="true">◈</span>
     <div class="brand-text">
       <h1>Local AI Agent</h1>
-      <p>Qwen4 35B · 完全本地</p>
+      <p><span id="brandModelName">检查中</span> · 完全本地</p>
     </div>
   </div>
   <div class="topbar-right">
     <div class="model-pills" id="modelPills">
-      <span class="pill" data-role="executor" title="Qwen4 35B：对话 / 工具调用"><i class="dot"></i><span class="pill-text">Qwen4 35B</span><b>检查中</b></span>
+      <span class="pill" data-role="executor" title="8080 模型服务：对话 / 工具调用"><i class="dot"></i><span class="pill-text">检查中</span><b>检查中</b></span>
     </div>
     <button id="btnPanels" class="icon-btn" title="显示 / 隐藏侧栏" aria-label="显示或隐藏侧栏">▥</button>
     <button id="btnWorkspace" class="icon-btn" title="Workspace 文件" aria-label="Workspace 文件">📁</button>
@@ -129,7 +129,7 @@
 
     <div class="monitor">
       <div class="mon-block">
-        <div class="mon-row"><span>Qwen4 35B</span><span class="status" id="executorStatus">—</span></div>
+        <div class="mon-row"><span id="executorModelLabel">检查中</span><span class="status" id="executorStatus">—</span></div>
       </div>
 
       <div class="mon-block">
@@ -233,6 +233,6 @@
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
-<script src="/app.js?v=1.0.0"></script>
+<script src="/app.js?v=1.0.1"></script>
 </body>
 </html>

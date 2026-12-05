@@ -63,6 +63,8 @@
     btnCloseSettings: $('#btnCloseSettings'),
     layout: $('#layout'),
     executorStatus: $('#executorStatus'),
+    executorModelLabel: $('#executorModelLabel'),
+    brandModelName: $('#brandModelName'),
     monTaskStatus: $('#monTaskStatus'),
     monPhase: $('#monPhase'),
     monTaskId: $('#monTaskId'),
@@ -86,17 +88,21 @@
     toasts: $('#toasts'),
   };
 
-  const MODE_LABEL = { fast: 'Qwen4 35B' };
+  function modelName() {
+    const models = (state.health && state.health.models) || [];
+    const model = models.find((item) => item.role === 'executor');
+    return model && (model.label || model.model) || '本地模型';
+  }
   const PHASE_LABEL = {
-    starting: '鍑嗗涓?,
-    triaging: '鍒ゆ柇鏄惁闇€瑕佽鍒?,
+    starting: '鍑嗗涓',
+    triaging: '鍒ゆ柇鏄惁闇€瑕佽鍒',
     planning: 'Planner 姝ｅ湪瑙勫垝',
-    planned: 'Planner 宸插畬鎴愯鍒?,
+    planned: 'Planner 宸插畬鎴愯鍒',
     executing: 'Executor 姝ｅ湪鎵ц',
     tool: 'Executor 姝ｅ湪璋冪敤宸ュ叿',
-    long_text: '闀挎枃鏈垎鍧楀鐞?,
+    long_text: '闀挎枃鏈垎鍧楀鐞',
     waiting_approval: '绛夊緟鐢ㄦ埛瀹℃壒',
-    done: '宸插畬鎴?,
+    done: '宸插畬鎴',
     failed: '澶辫触',
   };
   const PHASE_ORDER = ['executing', 'waiting_approval', 'done'];
@@ -174,7 +180,7 @@
   }
 
   function fmtBytes(size) {
-    if (size === null || size === undefined) return '鈥?;
+    if (size === null || size === undefined) return '鈥';
     if (size < 1024) return size + ' B';
     if (size < 1024 * 1024) return (size / 1024).toFixed(1) + ' KB';
     return (size / 1024 / 1024).toFixed(2) + ' MB';
@@ -228,7 +234,7 @@
     if (metrics.truncated) {
       line.append(el('span', 'trunc', '鈿?杈惧埌杈撳嚭涓婇檺'));
       wrap.append(el('div', 'warn-strip',
-        `杈撳嚭鍦?${fmtNum(metrics.max_tokens)} tokens 澶勮鎴柇锛屽唴瀹瑰彲鑳戒笉瀹屾暣銆傚彲鍦ㄣ€岀敓鎴愯缃€嶄腑鎻愰珮涓婇檺锛屾垨鍏抽棴妯″瀷鎬濊€冦€俙));
+        `杈撳嚭鍦?${fmtNum(metrics.max_tokens)} tokens 澶勮鎴柇锛屽唴瀹瑰彲鑳戒笉瀹屾暣銆傚彲鍦ㄣ€岀敓鎴愯缃€嶄腑鎻愰珮涓婇檺锛屾垨鍏抽棴妯″瀷鎬濊€冦€`));
     }
     wrap.append(line);
   }
@@ -249,7 +255,7 @@
     try {
       response = await fetch(path, opts);
     } catch (err) {
-      const network = new Error('鏃犳硶杩炴帴鍚庣鏈嶅姟锛圵eb 鏈嶅姟鍙兘宸插仠姝級銆?);
+      const network = new Error('鏃犳硶杩炴帴鍚庣鏈嶅姟锛圵eb 鏈嶅姟鍙兘宸插仠姝級銆');
       network.status = 0;
       throw network;
     }
@@ -261,7 +267,7 @@
     if (!response.ok) {
       const message = (data && data.error && data.error.message)
         || (data && data.detail)
-        || `璇锋眰澶辫触锛圚TTP ${response.status}锛塦;
+        || `璇锋眰澶辫触锛圚TTP ${response.status}锛`;
       const error = new Error(message);
       error.status = response.status;
       throw error;
@@ -404,7 +410,7 @@
   }
 
   function addStaticMessage(role, text, ts, quiet) {
-    const labels = { user: '浣?, agent: 'Qwen4 35B', plan: 'Qwen4 璁″垝', error: '閿欒', system: '绯荤粺' };
+    const labels = { user: '你', agent: `Agent · ${modelName()}`, plan: `Planner · ${modelName()} 计划`, error: '错误', system: '系统' };
     const wrap = el('div', 'msg ' + role);
     const head = el('div', 'msg-head');
     head.append(el('span', 'who', labels[role] || role), el('span', 'when', fmtTime(ts)));
@@ -423,12 +429,12 @@
   function renderWelcome() {
     if (dom.messages.children.length) return;
     const card = el('div', 'welcome-card');
-    card.innerHTML = '<h3>Qwen4 35B 鏈湴宸ヤ綔鍙?/h3>' +
-      '<p>鍗曟ā鍨嬬洿鎺ュ璇濅笌宸ュ叿璋冪敤锛涙枃浠跺啓鍏ヤ笌 Shell 鍛戒护閮介渶瑕佷綘閫愭鎵瑰噯銆?/p>' +
+    card.innerHTML = `<h3><span data-model-name>${modelName()}</span> 本地工作台</h3>` +
+      '<p>单模型直接对话与工具调用；文件写入与 Shell 命令都需要你逐次批准。</p>' +
       '<div class="mode-cards">' +
-      '<div class="mode-card"><b>瀵硅瘽</b><span>鐩存帴鎻愰棶锛屾ā鍨嬫祦寮忓洖绛?/span></div>' +
-      '<div class="mode-card"><b>宸ュ叿</b><span>璇诲啓鏂囦欢銆佹悳绱€佽仈缃戙€佹墽琛屽懡浠?/span></div>' +
-      '<div class="mode-card"><b>瀹夊叏</b><span>鍐欐搷浣滈€愭瀹℃壒锛屼粎闄?workspace</span></div>' +
+      '<div class="mode-card"><b>对话</b><span>直接提问，模型流式回答</span></div>' +
+      '<div class="mode-card"><b>工具</b><span>读写文件、搜索、联网、执行命令</span></div>' +
+      '<div class="mode-card"><b>安全</b><span>写操作逐次审批，仅限 workspace</span></div>' +
       '</div>';
     dom.messages.append(card);
   }
@@ -438,7 +444,7 @@
     const row = el('div', 'msg system');
     const bubble = el('div', 'bubble');
     const box = el('span', 'thinking');
-    box.append(el('span', 'dot'), el('span', 'dot'), el('span', 'dot'), el('span', '', 'Agent 姝ｅ湪鎬濊€冣€?));
+    box.append(el('span', 'dot'), el('span', 'dot'), el('span', 'dot'), el('span', '', 'Agent 姝ｅ湪鎬濊€冣€'));
     bubble.append(box);
     row.append(bubble);
     dom.messages.append(row);
@@ -458,7 +464,7 @@
     clearThinking();
     const isPlan = kind === 'plan';
     const isAdvisor = kind === 'advisor';
-    const label = isAdvisor ? '椤鹃棶' : isPlan ? 'Qwen4 璁″垝' : 'Qwen4 35B';
+    const label = isAdvisor ? `${modelName()} 顾问` : isPlan ? `Planner · ${modelName()} 计划` : `Agent · ${modelName()}`;
     const shell = messageShell(isAdvisor || isPlan ? 'plan' : 'agent', label);
     const stream = {
       kind,
@@ -482,7 +488,7 @@
     const details = el('details', 'reasoning');
     details.open = true;
     const summary = el('summary');
-    summary.append(el('span', 'r-label', '鎬濊€冭繃绋?), el('span', 'r-meta', '0 瀛?));
+    summary.append(el('span', 'r-label', '鎬濊€冭繃绋'), el('span', 'r-meta', '0 瀛'));
     const body = el('div', 'r-body');
     details.append(summary, body);
     details.classList.add('streaming');
@@ -517,7 +523,7 @@
 
   function updateReasoningMeta(stream) {
     if (!stream || !stream.reasonMeta) return;
-    stream.reasonMeta.textContent = `${stream.reasoningText.length} 瀛梎;
+    stream.reasonMeta.textContent = `${stream.reasoningText.length} 瀛`;
   }
 
   function appendReasoning(text, phase) {
@@ -628,12 +634,12 @@
     const meta = el('div', 'approval-meta');
     const addMeta = (label, value) => {
       const span = el('span');
-      span.append(el('b', '', label + '锛?), document.createTextNode(value));
+      span.append(el('b', '', label + '锛'), document.createTextNode(value));
       meta.append(span);
     };
     addMeta('鎿嶄綔', actionLabel(approval));
     if (approval.path) addMeta('璺緞', approval.path);
-    if (approval.kind === 'command') addMeta('宸ヤ綔鐩綍', approval.cwd || '鈥?);
+    if (approval.kind === 'command') addMeta('宸ヤ綔鐩綍', approval.cwd || '鈥');
     if (approval.kind === 'write') {
       addMeta('澶у皬', `${fmtBytes(approval.size_before)} 鈫?${fmtBytes(approval.size_after)}`);
       addMeta('鍩虹嚎', approval.exists ? '淇敼宸叉湁鏂囦欢' : '鏂囦欢灏氫笉瀛樺湪');
@@ -651,30 +657,30 @@
       const pre = el('div', 'cmd-text');
       pre.textContent = approval.command || '';
       card.append(pre);
-      const warn = el('div', 'warn-strip', '璇ュ懡浠ゅ皢浠ュ綋鍓?Windows 鐢ㄦ埛鏉冮檺鎵ц锛岃鍦ㄦ壒鍑嗗墠纭鍛戒护鍐呭銆?);
+      const warn = el('div', 'warn-strip', '璇ュ懡浠ゅ皢浠ュ綋鍓?Windows 鐢ㄦ埛鏉冮檺鎵ц锛岃鍦ㄦ壒鍑嗗墠纭鍛戒护鍐呭銆');
       card.append(warn);
     } else if (approval.kind === 'delete') {
-      const warn = el('div', 'warn-strip', '鍗遍櫓锛氳鎿嶄綔浼氬垹闄ゆ枃浠讹紝涓斾笉鍙挙閿€銆?);
+      const warn = el('div', 'warn-strip', '鍗遍櫓锛氳鎿嶄綔浼氬垹闄ゆ枃浠讹紝涓斾笉鍙挙閿€銆');
       card.append(warn);
     } else {
       const rendered = renderDiff(approval.diff);
       if (approval.diff) {
         card.append(rendered.box);
         const summary = el('div', 'approval-meta');
-        summary.append(el('span', '', `+${rendered.added} 琛?/ 鈭?{rendered.removed} 琛岋紙Unified Diff锛塦));
+        summary.append(el('span', '', `+${rendered.added} 琛?/ 鈭${rendered.removed} 琛岋紙Unified Diff锛`));
         card.append(summary);
       } else {
-        card.append(el('div', 'purpose', '锛堟棤鏂囨湰宸紓锛?));
+        card.append(el('div', 'purpose', '锛堟棤鏂囨湰宸紓锛'));
       }
       if (approval.diff_truncated) {
         approveBlocked = true;
         card.append(el('div', 'warn-strip',
-          'Diff 杩囧ぇ锛屽悗绔凡鎴柇锛屾棤娉曞湪鐣岄潰瀹屾暣瀹℃牳锛涘嚭浜庡畨鍏ㄨ€冭檻宸茬姝㈡壒鍑嗐€傝璁?Agent 鎷嗗垎涓烘洿灏忕殑淇敼銆?));
+          'Diff 杩囧ぇ锛屽悗绔凡鎴柇锛屾棤娉曞湪鐣岄潰瀹屾暣瀹℃牳锛涘嚭浜庡畨鍏ㄨ€冭檻宸茬姝㈡壒鍑嗐€傝璁?Agent 鎷嗗垎涓烘洿灏忕殑淇敼銆'));
       }
     }
 
     const actions = el('div', 'approval-actions');
-    const note = el('span', 'note', '鍙湁鐐瑰嚮鈥滄壒鍑嗏€濆悗鎵嶄細鐪熸鎵ц锛涙嫆缁濅笉浼氭敼鍙樹换浣曟枃浠躲€?);
+    const note = el('span', 'note', '鍙湁鐐瑰嚮鈥滄壒鍑嗏€濆悗鎵嶄細鐪熸鎵ц锛涙嫆缁濅笉浼氭敼鍙樹换浣曟枃浠躲€');
     const rejectBtn = el('button', 'btn small reject', '鎷掔粷');
     const approveBtn = el('button', 'btn small approve', '鎵瑰噯');
     rejectBtn.type = 'button';
@@ -688,8 +694,8 @@
     card._rejectBtn = rejectBtn;
     if (approveBlocked) {
       approveBtn.disabled = true;
-      approveBtn.title = 'Diff 杩囧ぇ鏃犳硶瀹屾暣鏄剧ず锛岀姝㈡壒鍑?;
-      note.textContent = 'Diff 宸茶鎴柇锛屾棤娉曞畬鏁村鏍革紝绂佹鎵瑰噯銆?;
+      approveBtn.title = 'Diff 杩囧ぇ鏃犳硶瀹屾暣鏄剧ず锛岀姝㈡壒鍑';
+      note.textContent = 'Diff 宸茶鎴柇锛屾棤娉曞畬鏁村鏍革紝绂佹鎵瑰噯銆';
     }
     return card;
   }
@@ -715,7 +721,7 @@
     card.classList.add(status === 'approved' ? 'decided-approved' : 'decided-rejected');
     const stateNode = card.querySelector('.state');
     if (stateNode) {
-      stateNode.textContent = (label || (status === 'approved' ? '宸叉壒鍑? : '宸叉嫆缁?)) + ' 路 ' + fmtTime();
+      stateNode.textContent = (label || (status === 'approved' ? '宸叉壒鍑' : '宸叉嫆缁')) + ' 路 ' + fmtTime();
     }
     if (card._approveBtn) card._approveBtn.disabled = true;
     if (card._rejectBtn) card._rejectBtn.disabled = true;
@@ -752,7 +758,7 @@
     dom.btnAbort.classList.toggle('hidden', state.pending.size === 0);
     dom.pendingList.innerHTML = '';
     if (!state.pending.size) {
-      dom.pendingList.append(el('span', 'muted', '鏃?));
+      dom.pendingList.append(el('span', 'muted', '鏃'));
       return;
     }
     for (const approval of state.pending.values()) {
@@ -762,7 +768,7 @@
         el('span', 'k', approval.kind === 'command' ? 'CMD' : 'FILE'),
         el('span', 'p', approvalTarget(approval)),
       );
-      button.title = '婊氬姩鍒板鎵瑰崱鐗?;
+      button.title = '婊氬姩鍒板鎵瑰崱鐗';
       button.addEventListener('click', () => {
         const card = findApprovalCard(approval.id);
         if (card) {
@@ -783,7 +789,7 @@
     row.append(
       el('span', 'tool-name', name || 'tool'),
       el('span', 'tool-args', args || ''),
-      el('span', 'tool-state', '鎵ц涓€?),
+      el('span', 'tool-state', '鎵ц涓€'),
     );
     dom.messages.append(row);
     state.toolQueue.push(row);
@@ -797,7 +803,7 @@
     const denied = /^(User denied|Write denied|Write aborted|Command denied)/.test(result);
     row.classList.add(event.ok ? 'done' : denied ? 'denied' : 'failed');
     const stateNode = row.querySelector('.tool-state');
-    if (stateNode) stateNode.textContent = event.ok ? '瀹屾垚' : denied ? '琚嫆缁? : '澶辫触';
+    if (stateNode) stateNode.textContent = event.ok ? '瀹屾垚' : denied ? '琚嫆缁' : '澶辫触';
     row.title = result.slice(0, 1200);
   }
 
@@ -846,8 +852,20 @@
         const working = operation && operation.state === 'running';
         pill.className = 'pill ' + (working ? 'busy' : cls);
         const badge = pill.querySelector('b');
-        if (badge) badge.textContent = working ? (operation.action === 'start' ? '鍚姩涓€? : '鍋滄涓€?) : model.online ? (busy ? '蹇欑' : '鍦ㄧ嚎') : '绂荤嚎';
+        const nameNode = pill.querySelector('.pill-text');
+        if (nameNode) nameNode.textContent = model.label || model.model || '本地模型';
+        if (badge) badge.textContent = working ? (operation.action === 'start' ? '鍚姩涓€' : '鍋滄涓€') : model.online ? (busy ? '蹇欑' : '鍦ㄧ嚎') : '绂荤嚎';
         pill.title = working ? operation.message : `${model.label || model.model} 路 鐐瑰嚮${model.online ? '鍋滄' : '鍚姩'}`;
+      }
+      if (role === 'executor') {
+        const welcomeName = document.querySelector('[data-model-name]');
+        if (welcomeName) welcomeName.textContent = model.label || model.model || '本地模型';
+      }
+      if (role === 'executor' && dom.executorModelLabel) {
+        dom.executorModelLabel.textContent = model.label || model.model || '本地模型';
+      }
+      if (role === 'executor' && dom.brandModelName) {
+        dom.brandModelName.textContent = model.label || model.model || '本地模型';
       }
       if (statusNode) {
         statusNode.className = 'status ' + cls;
@@ -893,16 +911,16 @@
   function updateMonitor() {
     const task = state.task;
     const statusText = !task ? '绌洪棽'
-      : task.status === 'running' ? '杩愯涓?
-        : task.status === 'completed' ? '宸插畬鎴? : '澶辫触';
+      : task.status === 'running' ? '杩愯涓'
+        : task.status === 'completed' ? '宸插畬鎴' : '澶辫触';
     dom.monTaskStatus.textContent = statusText;
     dom.monTaskStatus.style.color = !task ? '' : task.status === 'error' ? 'var(--red)' : task.status === 'completed' ? 'var(--green)' : 'var(--amber)';
-    dom.monPhase.textContent = task ? (PHASE_LABEL[task.phase] || task.phase) : '鈥?;
-    dom.monTaskId.textContent = task ? task.id : '鈥?;
+    dom.monPhase.textContent = task ? (PHASE_LABEL[task.phase] || task.phase) : '鈥';
+    dom.monTaskId.textContent = task ? task.id : '鈥';
     dom.monTools.textContent = String(task ? task.tool_calls || 0 : 0);
 
     const lastError = (task && task.error) || (state.lastError && state.lastError.message) || null;
-    dom.monError.textContent = lastError || '鏃?;
+    dom.monError.textContent = lastError || '鏃';
     dom.monError.classList.toggle('has', Boolean(lastError));
 
     updatePhases();
@@ -916,37 +934,37 @@
     const live = state.live;
     if (live) {
       dom.monSpeed.textContent = `${fmtNum(live.tokens)} tok 路 ${live.tokens_per_second} tok/s`;
-      dom.monTokens.textContent = `鈮?{fmtNum(live.prompt_tokens_estimated)} / ${fmtNum(live.tokens)}锛堜及绠?Prompt / 宸茬敓鎴愶級`;
+      dom.monTokens.textContent = `鈮${fmtNum(live.prompt_tokens_estimated)} / ${fmtNum(live.tokens)}锛堜及绠?Prompt / 宸茬敓鎴愶級`;
       dom.monLimit.textContent = fmtNum(live.max_tokens);
       const ctx = live.n_ctx || state.limits.executor_n_ctx || state.limits.n_ctx || 65536;
       const used = (live.prompt_tokens_estimated || 0) + (live.tokens || 0);
       const pct = ctx ? Math.min(100, (used / ctx) * 100) : 0;
       dom.monBudgetBar.style.width = pct + '%';
-      dom.monBudgetText.textContent = `涓婁笅鏂囦及绠?${fmtNum(used)} / ${fmtNum(ctx)} tokens锛?{pct.toFixed(1)}%锛塦;
+      dom.monBudgetText.textContent = `涓婁笅鏂囦及绠?${fmtNum(used)} / ${fmtNum(ctx)} tokens锛${pct.toFixed(1)}%锛`;
       return;
     }
     const metrics = state.lastMetrics.executor || state.lastMetrics.planner;
     if (!metrics) {
-      dom.monSpeed.textContent = '鈥?;
-      dom.monTokens.textContent = '鈥?;
-      dom.monLimit.textContent = '鈥?;
+      dom.monSpeed.textContent = '鈥';
+      dom.monTokens.textContent = '鈥';
+      dom.monLimit.textContent = '鈥';
       dom.monBudgetBar.style.width = '0%';
-      dom.monBudgetText.textContent = '鈥?;
+      dom.monBudgetText.textContent = '鈥';
       return;
     }
-    dom.monSpeed.textContent = metrics.predicted_per_second ? `${metrics.predicted_per_second} tok/s` : '鈥?;
+    dom.monSpeed.textContent = metrics.predicted_per_second ? `${metrics.predicted_per_second} tok/s` : '鈥';
     dom.monTokens.textContent = `${fmtNum(metrics.prompt_tokens)} / ${fmtNum(metrics.completion_tokens)}`;
     dom.monLimit.textContent = fmtNum(metrics.max_tokens);
     const ctx = state.limits.executor_n_ctx || state.limits.n_ctx || 65536;
     const used = (metrics.prompt_tokens || 0) + (metrics.completion_tokens || 0);
     const pct = ctx ? Math.min(100, (used / ctx) * 100) : 0;
     dom.monBudgetBar.style.width = pct + '%';
-    dom.monBudgetText.textContent = `涓婁笅鏂?${fmtNum(used)} / ${fmtNum(ctx)} tokens锛?{pct.toFixed(1)}%锛塦;
+    dom.monBudgetText.textContent = `涓婁笅鏂?${fmtNum(used)} / ${fmtNum(ctx)} tokens锛${pct.toFixed(1)}%锛`;
   }
 
   function updateElapsed() {
     const task = state.task;
-    if (!task) { dom.monElapsed.textContent = '鈥?; return; }
+    if (!task) { dom.monElapsed.textContent = '鈥'; return; }
     const end = task.ended_at || (task.status === 'running' ? Date.now() / 1000 : task.started_at);
     dom.monElapsed.textContent = fmtElapsed(end - task.started_at);
   }
@@ -967,16 +985,16 @@
     dom.composerStatus.classList.toggle('busy', Boolean(running));
     dom.composerStatus.classList.toggle('error', Boolean(task && task.status === 'error'));
     if (waiting) {
-      dom.composerStatus.textContent = '鈿?鏈夋搷浣滅瓑寰呬綘鎵瑰噯锛氳鍦ㄤ笂鏂瑰鎵瑰崱鐗囦腑閫夋嫨鈥滄壒鍑嗏€濇垨鈥滄嫆缁濃€濄€?;
+      dom.composerStatus.textContent = '鈿?鏈夋搷浣滅瓑寰呬綘鎵瑰噯锛氳鍦ㄤ笂鏂瑰鎵瑰崱鐗囦腑閫夋嫨鈥滄壒鍑嗏€濇垨鈥滄嫆缁濃€濄€';
     } else if (running) {
       const live = state.live;
       if (state.chunk && state.chunk.total) {
         dom.composerStatus.textContent =
-          `鈻?闀挎枃鏈細绗?${state.chunk.index + 1}/${state.chunk.total} 娈靛鐞嗕腑鈥;
+          `鈻?闀挎枃鏈細绗?${state.chunk.index + 1}/${state.chunk.total} 娈靛鐞嗕腑鈥`;
       } else if (live && live.tokens) {
         dom.composerStatus.textContent = `鈻?${PHASE_LABEL[task.phase] || '姝ｅ湪鎵ц'} 路 ${fmtNum(live.tokens)} tokens 路 ${live.tokens_per_second} tok/s`;
       } else {
-        dom.composerStatus.textContent = `鈻?${PHASE_LABEL[task.phase] || '姝ｅ湪鎵ц'}鈥;
+        dom.composerStatus.textContent = `鈻?${PHASE_LABEL[task.phase] || '姝ｅ湪鎵ц'}鈥`;
       }
     } else if (task && task.status === 'error') {
       dom.composerStatus.textContent = '鉁?涓婁竴涓换鍔″け璐ワ細' + (task.error || '鏈煡閿欒');
@@ -1064,7 +1082,7 @@
     renderPendingList();
     updateMonitor();
     if (snapshot.busy) {
-      toast('妫€娴嬪埌姝ｅ湪杩愯鐨勪换鍔★紝宸叉仮澶嶄换鍔＄姸鎬侊紙鏈樉绀虹殑鍘嗗彶宸ュ叿浜嬩欢鍙兘闇€瑕侀噸鏂版墽琛岋級銆?, undefined);
+      toast('妫€娴嬪埌姝ｅ湪杩愯鐨勪换鍔★紝宸叉仮澶嶄换鍔＄姸鎬侊紙鏈樉绀虹殑鍘嗗彶宸ュ叿浜嬩欢鍙兘闇€瑕侀噸鏂版墽琛岋級銆', undefined);
     }
   }
 
@@ -1078,7 +1096,7 @@
         state.live = null;
         state.lastMetrics = {};
         startTaskFromEvent(event);
-        toast('浠诲姟宸插紑濮嬶紙' + (MODE_LABEL[event.mode] || event.mode) + '锛?);
+        toast('浠诲姟宸插紑濮嬶紙' + (modelName()) + '锛');
         break;
 
       case 'planner_started':
@@ -1099,7 +1117,7 @@
 
       case 'planner_skipped':
         addStaticMessage('system',
-          `宸茶烦杩囪鍒掞紙${event.reason || '绠€鍗曚换鍔?}锛夛紝鐢?Qwen4 35B 鐩存帴鎵ц銆俙, event.ts);
+          `宸茶烦杩囪鍒掞紙${event.reason || '绠€鍗曚换鍔'}锛夛紝鐢?Qwen4 35B 鐩存帴鎵ц銆`, event.ts);
         break;
 
       case 'long_text_planned':
@@ -1107,7 +1125,7 @@
         addStaticMessage('system',
           `闀挎枃鏈細鍏?${event.chunks} 娈碉紙${
             { planner: '35B 鍒囧垎', fallback: '鑷姩鍒嗘', single: '鍗曟' }[event.method] || event.method
-          }锛夛紝${fmtNum(event.total_chars)} 瀛楃銆俙, event.ts);
+          }锛夛紝${fmtNum(event.total_chars)} 瀛楃銆`, event.ts);
         updateComposer();
         break;
 
@@ -1156,38 +1174,38 @@
       case 'budget_clamped':
         addStaticMessage('system',
           `涓婁笅鏂囬绠椾笉瓒筹細杈撳嚭涓婇檺浠?${fmtNum(event.requested)} 鑷姩涓嬭皟鍒?${fmtNum(event.effective)} tokens`
-          + `锛坧rompt 绾?${fmtNum(event.prompt_tokens_estimated)} tokens锛屼笂涓嬫枃 ${fmtNum(event.n_ctx)}锛夈€俙,
+          + `锛坧rompt 绾?${fmtNum(event.prompt_tokens_estimated)} tokens锛屼笂涓嬫枃 ${fmtNum(event.n_ctx)}锛夈€`,
           event.ts);
         break;
 
       case 'thinking_retry':
         addStaticMessage('system',
           event.phase === 'planner'
-            ? '鎬濊€冭€楀敖浜嗚緭鍑洪绠楋紝宸插叧闂€濊€冮噸璇曡鍒掋€?
-            : '鎬濊€冭€楀敖浜嗚緭鍑洪绠楋紝宸插叧闂€濊€冮噸璇曞洖绛斻€?,
+            ? '鎬濊€冭€楀敖浜嗚緭鍑洪绠楋紝宸插叧闂€濊€冮噸璇曡鍒掋€'
+            : '鎬濊€冭€楀敖浜嗚緭鍑洪绠楋紝宸插叧闂€濊€冮噸璇曞洖绛斻€',
           event.ts);
         break;
 
       case 'context_compaction_started':
-        addStaticMessage('system', '涓婁笅鏂囪秴闄愶紝姝ｅ湪璇?35B 鍘嬬缉鍘嗗彶骞跺噯澶囨柊浼氳瘽鈥?, event.ts);
+        addStaticMessage('system', '涓婁笅鏂囪秴闄愶紝姝ｅ湪璇?35B 鍘嬬缉鍘嗗彶骞跺噯澶囨柊浼氳瘽鈥', event.ts);
         break;
 
       case 'context_compacted':
         addStaticMessage('system',
-          `宸插帇缂?${event.summarized || 0} 鏉℃棫娑堟伅涓?${fmtNum(event.summary_chars || 0)} 瀛楁憳瑕侊紝杩涘叆鏂颁細璇濄€俙,
+          `宸插帇缂?${event.summarized || 0} 鏉℃棫娑堟伅涓?${fmtNum(event.summary_chars || 0)} 瀛楁憳瑕侊紝杩涘叆鏂颁細璇濄€`,
           event.ts);
         break;
 
       case 'context_compaction_failed':
-        addStaticMessage('system', '鍘嗗彶鍘嬬缉澶辫触锛屾敼鐢ㄤ涪寮冩棫娑堟伅锛? + (event.error || ''), event.ts);
+        addStaticMessage('system', '鍘嗗彶鍘嬬缉澶辫触锛屾敼鐢ㄤ涪寮冩棫娑堟伅锛' + (event.error || ''), event.ts);
         break;
 
       case 'tool_json_retry':
-        addStaticMessage('system', '宸ュ叿璋冪敤鍙傛暟涓嶆槸鍚堟硶 JSON锛屽凡瑕佹眰妯″瀷鎷嗗垎鍐呭鍚庨噸璇曘€?, event.ts);
+        addStaticMessage('system', '宸ュ叿璋冪敤鍙傛暟涓嶆槸鍚堟硶 JSON锛屽凡瑕佹眰妯″瀷鎷嗗垎鍐呭鍚庨噸璇曘€', event.ts);
         break;
 
       case 'thinking_escalated':
-        addStaticMessage('system', '鎬濊€冭秴闄愶紝姝ｅ湪璇?35B 椤鹃棶鍗忓姪鈥?, event.ts);
+        addStaticMessage('system', '鎬濊€冭秴闄愶紝姝ｅ湪璇?35B 椤鹃棶鍗忓姪鈥', event.ts);
         break;
 
       case 'advisor_started':
@@ -1196,7 +1214,7 @@
 
       case 'advisor_context':
         addStaticMessage('system',
-          `宸叉妸 Qwen4 35B 鐨?${fmtNum(event.chars || 0)} 瀛楁€濊€冨唴瀹逛氦缁?35B 椤鹃棶澶勭悊銆俙, event.ts);
+          `宸叉妸 Qwen4 35B 鐨?${fmtNum(event.chars || 0)} 瀛楁€濊€冨唴瀹逛氦缁?35B 椤鹃棶澶勭悊銆`, event.ts);
         break;
 
       case 'advisor_delta':
@@ -1204,7 +1222,7 @@
         break;
 
       case 'advisor_retry':
-        addStaticMessage('system', '椤鹃棶鎬濊€冭揪鍒伴绠楋紝宸插叧闂€濊€冮噸璇曘€?, event.ts);
+        addStaticMessage('system', '椤鹃棶鎬濊€冭揪鍒伴绠楋紝宸插叧闂€濊€冮噸璇曘€', event.ts);
         break;
 
       case 'advisor_ready': {
@@ -1215,7 +1233,7 @@
       }
 
       case 'advisor_failed':
-        addStaticMessage('system', '35B 椤鹃棶璋冪敤澶辫触锛? + (event.error || '鏈煡閿欒'), event.ts);
+        addStaticMessage('system', '35B 椤鹃棶璋冪敤澶辫触锛' + (event.error || '鏈煡閿欒'), event.ts);
         break;
 
       case 'planner_completed': {
@@ -1250,12 +1268,12 @@
           if (event.truncated) {
             addStaticMessage('system',
               `妯″瀷鍦?${fmtNum(event.max_tokens)} tokens 鍐呭彧杈撳嚭浜嗘€濊€冨唴瀹癸紝娌℃湁缁欏嚭绛斿`
-              + `锛堟€濊€冪害 ${fmtNum(event.reasoning_chars)} 瀛楋級銆傝鍦ㄣ€岀敓鎴愯缃€嶄腑鎻愰珮 Executor 杈撳嚭涓婇檺锛屾垨鍏抽棴妯″瀷鎬濊€冦€俙,
+              + `锛堟€濊€冪害 ${fmtNum(event.reasoning_chars)} 瀛楋級銆傝鍦ㄣ€岀敓鎴愯缃€嶄腑鎻愰珮 Executor 杈撳嚭涓婇檺锛屾垨鍏抽棴妯″瀷鎬濊€冦€`,
               event.ts);
           } else if (event.warning) {
             addStaticMessage('system', event.warning, event.ts);
           } else {
-            addStaticMessage('system', '妯″瀷杩斿洖浜嗙┖鍝嶅簲銆傝繖閫氬父鎰忓懗鐫€宸ュ叿璋冪敤鎴栬亰澶╂ā鏉夸笉鍏煎銆?, event.ts);
+            addStaticMessage('system', '妯″瀷杩斿洖浜嗙┖鍝嶅簲銆傝繖閫氬父鎰忓懗鐫€宸ュ叿璋冪敤鎴栬亰澶╂ā鏉夸笉鍏煎銆', event.ts);
           }
         }
         state.live = null;
@@ -1318,12 +1336,12 @@
         endStream();
         addStaticMessage('error', `${event.error_type || 'Error'}: ${event.message || '鏈煡閿欒'}`, event.ts);
         updateMonitor();
-        toast('浠诲姟澶辫触锛? + (event.message || '鏈煡閿欒'), 'error');
+        toast('浠诲姟澶辫触锛' + (event.message || '鏈煡閿欒'), 'error');
         break;
 
       case 'task_cancelled':
         if (state.task) state.task.status = 'cancelled';
-        toast('浠诲姟宸插仠姝?);
+        toast('浠诲姟宸插仠姝');
         break;
 
       case 'task_finished':
@@ -1352,7 +1370,7 @@
         renderWelcome();
         renderPendingList();
         updateMonitor();
-        toast('浼氳瘽宸查噸缃?);
+        toast('浼氳瘽宸查噸缃');
         renderHistoryPanel();
         break;
 
@@ -1395,11 +1413,11 @@
       return;
     }
     state.ws = socket;
-    setConn('retry', '杩炴帴涓?);
+    setConn('retry', '杩炴帴涓');
 
     socket.addEventListener('open', () => {
       state.wsAttempts = 0;
-      setConn('online', '宸茶繛鎺?);
+      setConn('online', '宸茶繛鎺');
       try { socket.send(JSON.stringify({ type: 'hello' })); } catch (err) { /* ignore */ }
       refreshHealth();
     });
@@ -1421,7 +1439,7 @@
   function scheduleReconnect() {
     const attempt = state.wsAttempts += 1;
     const delay = Math.min(15000, 700 * Math.pow(1.7, Math.min(attempt, 6)));
-    setConn('retry', '閲嶈繛涓?);
+    setConn('retry', '閲嶈繛涓');
     setTimeout(() => {
       if (!state.ws) connectWS();
     }, delay);
@@ -1490,7 +1508,7 @@
       await api(`/api/models/executor/${online ? 'stop' : 'start'}`, {
         method: 'POST', body: online ? '{}' : JSON.stringify({}),
       });
-      toast(online ? '宸叉彁浜ゅ仠姝㈣姹傘€? : '宸叉彁浜ゅ惎鍔ㄨ姹傦紱妯″瀷鍔犺浇鍙兘闇€瑕佷竴娈垫椂闂淬€?);
+      toast(online ? '宸叉彁浜ゅ仠姝㈣姹傘€' : '宸叉彁浜ゅ惎鍔ㄨ姹傦紱妯″瀷鍔犺浇鍙兘闇€瑕佷竴娈垫椂闂淬€');
       refreshHealth();
     } catch (err) {
       toast(err.message, 'error');
@@ -1501,7 +1519,7 @@
   // ------------------------------------------------------------------ file tree
   async function loadRootTree() {
     dom.workspaceTree.innerHTML = '';
-    dom.workspaceTree.append(el('div', 'muted pad', '鍔犺浇涓€?));
+    dom.workspaceTree.append(el('div', 'muted pad', '鍔犺浇涓€'));
     try {
       const data = await api('/api/workspace/tree?path=.');
       dom.workspaceTree.innerHTML = '';
@@ -1512,7 +1530,7 @@
       dom.workspaceTree.append(buildTreeLevel(data.entries));
     } catch (err) {
       dom.workspaceTree.innerHTML = '';
-      dom.workspaceTree.append(el('div', 'muted pad', '鍔犺浇澶辫触锛? + err.message));
+      dom.workspaceTree.append(el('div', 'muted pad', '鍔犺浇澶辫触锛' + err.message));
     }
   }
 
@@ -1522,8 +1540,8 @@
       const node = el('div', 'tree-node');
       const row = el('button', 'tree-row ' + (entry.type === 'dir' ? 'dir' : 'file'));
       row.type = 'button';
-      const caret = el('span', 'caret', entry.type === 'dir' ? '鈻? : '');
-      const icon = el('span', 'ico', entry.type === 'dir' ? '鈻? : '鈼?);
+      const caret = el('span', 'caret', entry.type === 'dir' ? '鈻' : '');
+      const icon = el('span', 'ico', entry.type === 'dir' ? '鈻' : '鈼');
       const name = el('span', 'name', entry.name);
       row.append(caret, icon, name);
       row.title = entry.path + (entry.type === 'file' ? ` 路 ${fmtBytes(entry.size)}` : '');
@@ -1541,15 +1559,15 @@
           }
           if (!children.dataset.loaded) {
             children.dataset.loaded = '1';
-            children.append(el('div', 'muted pad', '鍔犺浇涓€?));
+            children.append(el('div', 'muted pad', '鍔犺浇涓€'));
             try {
               const data = await api('/api/workspace/tree?path=' + encodeURIComponent(entry.path));
               children.innerHTML = '';
-              if (!data.entries.length) children.append(el('div', 'muted pad', '锛堢┖鐩綍锛?));
+              if (!data.entries.length) children.append(el('div', 'muted pad', '锛堢┖鐩綍锛'));
               else children.append(buildTreeLevel(data.entries));
             } catch (err) {
               children.innerHTML = '';
-              children.append(el('div', 'muted pad', '鍔犺浇澶辫触锛? + err.message));
+              children.append(el('div', 'muted pad', '鍔犺浇澶辫触锛' + err.message));
               children.dataset.loaded = '';
             }
           }
@@ -1599,9 +1617,9 @@
       dom.editor.disabled = Boolean(data.binary);
       dom.btnSaveFile.disabled = Boolean(data.binary || data.truncated);
       if (data.binary) {
-        showNotice(data.message || '浜岃繘鍒舵枃浠舵棤娉曚互鏂囨湰鏂瑰紡棰勮銆?, 'error');
+        showNotice(data.message || '浜岃繘鍒舵枃浠舵棤娉曚互鏂囨湰鏂瑰紡棰勮銆', 'error');
       } else if (data.truncated) {
-        showNotice('鏂囦欢瓒呰繃 512 KB锛屼粎鏄剧ず鍓?512 KB锛涗负閬垮厤鐮村潖鍐呭锛屽凡绂佺敤淇濆瓨銆?, 'error');
+        showNotice('鏂囦欢瓒呰繃 512 KB锛屼粎鏄剧ず鍓?512 KB锛涗负閬垮厤鐮村潖鍐呭锛屽凡绂佺敤淇濆瓨銆', 'error');
       } else {
         showNotice('');
       }
@@ -1699,7 +1717,7 @@
       return;
     }
     if (state.busy) {
-      toast('宸叉湁浠诲姟姝ｅ湪杩愯锛岃绛夊緟瀹屾垚鎴栧厛澶勭悊寰呭鎵规搷浣溿€?, 'error');
+      toast('宸叉湁浠诲姟姝ｅ湪杩愯锛岃绛夊緟瀹屾垚鎴栧厛澶勭悊寰呭鎵规搷浣溿€', 'error');
       return;
     }
     dom.btnSend.disabled = true;
@@ -1729,20 +1747,20 @@
   }
 
   async function resetSession() {
-    if (!window.confirm('纭畾瑕佹竻绌哄綋鍓嶅璇濆巻鍙插苟閲嶇疆浼氳瘽鍚楋紵姝ゆ搷浣滀笉鍙挙閿€锛堜笉浼氬奖鍝嶇鐩樹笂鐨勬枃浠讹級銆?)) return;
+    if (!window.confirm('纭畾瑕佹竻绌哄綋鍓嶅璇濆巻鍙插苟閲嶇疆浼氳瘽鍚楋紵姝ゆ搷浣滀笉鍙挙閿€锛堜笉浼氬奖鍝嶇鐩樹笂鐨勬枃浠讹級銆')) return;
     try {
       const result = await api('/api/reset', { method: 'POST' });
       applySnapshot(result.snapshot);
       dom.messages.innerHTML = '';
       renderWelcome();
-      toast('浼氳瘽宸查噸缃?);
+      toast('浼氳瘽宸查噸缃');
     } catch (err) {
       toast(err.message, 'error');
     }
   }
 
   async function abortPending() {
-    if (!window.confirm('纭畾瑕佹嫆缁濇墍鏈夊緟瀹℃壒鎿嶄綔鍚楋紵姝ｅ湪杩愯鐨勪换鍔′細缁х画鎵ц锛堜絾鐩稿叧鎿嶄綔浼氳鎷掔粷锛夈€?)) return;
+    if (!window.confirm('纭畾瑕佹嫆缁濇墍鏈夊緟瀹℃壒鎿嶄綔鍚楋紵姝ｅ湪杩愯鐨勪换鍔′細缁х画鎵ц锛堜絾鐩稿叧鎿嶄綔浼氳鎷掔粷锛夈€')) return;
     try {
       const result = await api('/api/task/abort', { method: 'POST' });
       toast(`宸叉嫆缁?${result.rejected} 涓緟瀹℃壒鎿嶄綔`);
@@ -1755,7 +1773,7 @@
   function refreshLimitHint() {
     const executorCtx = state.limits.executor_n_ctx || state.limits.n_ctx || 65536;
     dom.setExecutorMax.max = String(Math.max(256, executorCtx - 256));
-    dom.setHint.textContent = `涓婁笅鏂囷細${fmtNum(executorCtx)} tokens锛堣嚜鍔ㄦ帰娴嬶級銆備笂闄愯秺澶ц秺鎱紱瓒呭嚭鍙敤涓婁笅鏂囨椂浼氳嚜鍔ㄤ笅璋冦€傝缃涓嬩竴涓换鍔＄敓鏁堛€俙;
+    dom.setHint.textContent = `涓婁笅鏂囷細${fmtNum(executorCtx)} tokens锛堣嚜鍔ㄦ帰娴嬶級銆備笂闄愯秺澶ц秺鎱紱瓒呭嚭鍙敤涓婁笅鏂囨椂浼氳嚜鍔ㄤ笅璋冦€傝缃涓嬩竴涓换鍔＄敓鏁堛€`;
   }
 
   function applySettingsToControls() {
@@ -1793,7 +1811,7 @@
     applySettingsToControls();
     if (!silent) {
       const running = state.busy || (state.task && state.task.status === 'running');
-      toast(running ? `璁剧疆宸蹭繚瀛橈紙娓╁害 ${state.settings.temperature}锛夛紝灏嗗湪涓嬩竴涓换鍔＄敓鏁坄 : `璁剧疆宸蹭繚瀛橈紙娓╁害 ${state.settings.temperature}锛塦, running ? undefined : 'ok');
+      toast(running ? `璁剧疆宸蹭繚瀛橈紙娓╁害 ${state.settings.temperature}锛夛紝灏嗗湪涓嬩竴涓换鍔＄敓鏁` : `璁剧疆宸蹭繚瀛橈紙娓╁害 ${state.settings.temperature}锛`, running ? undefined : 'ok');
     }
   }
 
@@ -1809,7 +1827,7 @@
 
   // ------------------------------------------------------------------ history
   function fmtDate(ts) {
-    if (!ts) return '鈥?;
+    if (!ts) return '鈥';
     return new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false });
   }
 
@@ -1834,7 +1852,7 @@
 
   async function renderHistoryPanel() {
     dom.historyPanelList.innerHTML = '';
-    dom.historyPanelList.append(el('div', 'muted pad', '鍔犺浇涓€?));
+    dom.historyPanelList.append(el('div', 'muted pad', '鍔犺浇涓€'));
     try {
       const data = await api('/api/history');
       const sessions = data.sessions || [];
@@ -1858,9 +1876,9 @@
           updatePanelBulk();
         });
         const body = el('div', 'h-body');
-        body.append(el('span', 'h-title', item.title || '鏈懡鍚嶄細璇?));
+        body.append(el('span', 'h-title', item.title || '鏈懡鍚嶄細璇'));
         body.append(el('span', 'h-meta',
-          `${fmtDate(item.updated_at)} 路 ${item.tasks || 0} 涓换鍔?{item.live ? ' 路 褰撳墠' : ''}`));
+          `${fmtDate(item.updated_at)} 路 ${item.tasks || 0} 涓换鍔${item.live ? ' 路 褰撳墠' : ''}`));
         row.append(check, body);
         row.addEventListener('click', () => openHistory(item.id));
         dom.historyPanelList.append(row);
@@ -1868,7 +1886,7 @@
       updatePanelBulk();
     } catch (err) {
       dom.historyPanelList.innerHTML = '';
-      dom.historyPanelList.append(el('div', 'muted pad', '鍔犺浇澶辫触锛? + err.message));
+      dom.historyPanelList.append(el('div', 'muted pad', '鍔犺浇澶辫触锛' + err.message));
       updatePanelBulk();
     }
   }
@@ -1909,7 +1927,7 @@
 
   async function loadHistoryList() {
     dom.historyList.innerHTML = '';
-    dom.historyList.append(el('div', 'muted pad', '鍔犺浇涓€?));
+    dom.historyList.append(el('div', 'muted pad', '鍔犺浇涓€'));
     try {
       const data = await api('/api/history');
       const sessions = data.sessions || [];
@@ -1932,9 +1950,9 @@
           updateHistoryBulk();
         });
         const body = el('div', 'h-body');
-        body.append(el('span', 'h-title', item.title || '鏈懡鍚嶄細璇?));
+        body.append(el('span', 'h-title', item.title || '鏈懡鍚嶄細璇'));
         body.append(el('span', 'h-meta',
-          `${fmtDate(item.updated_at)} 路 ${item.tasks || 0} 涓换鍔?{item.live ? ' 路 褰撳墠' : ''}`));
+          `${fmtDate(item.updated_at)} 路 ${item.tasks || 0} 涓换鍔${item.live ? ' 路 褰撳墠' : ''}`));
         row.append(check, body);
         row.addEventListener('click', () => selectHistory(item.id, row));
         dom.historyList.append(row);
@@ -1942,7 +1960,7 @@
       updateHistoryBulk();
     } catch (err) {
       dom.historyList.innerHTML = '';
-      dom.historyList.append(el('div', 'muted pad', '鍔犺浇澶辫触锛? + err.message));
+      dom.historyList.append(el('div', 'muted pad', '鍔犺浇澶辫触锛' + err.message));
     }
   }
 
@@ -1950,7 +1968,7 @@
     Array.from(dom.historyList.querySelectorAll('.history-item.active')).forEach((node) => node.classList.remove('active'));
     if (button) button.classList.add('active');
     dom.historyDetail.innerHTML = '';
-    dom.historyDetail.append(el('div', 'muted pad', '鍔犺浇涓€?));
+    dom.historyDetail.append(el('div', 'muted pad', '鍔犺浇涓€'));
     try {
       const data = await api('/api/history/' + encodeURIComponent(id));
       const session = data.session || {};
@@ -1961,7 +1979,7 @@
       actions.append(restoreButton, deleteButton);
       dom.historyDetail.append(actions);
       dom.historyDetail.append(el('div', 'set-hint',
-        `${fmtDate(session.created_at)} 路 ${session.tasks || 0} 涓换鍔?路 ${(session.transcript || []).length} 鏉℃秷鎭痐));
+        `${fmtDate(session.created_at)} 路 ${session.tasks || 0} 涓换鍔?路 ${(session.transcript || []).length} 鏉℃秷鎭`));
       (session.transcript || []).forEach((item) => {
         const role = ['user', 'agent', 'plan', 'error', 'system'].includes(item.role) ? item.role : 'system';
         const box = el('div', 'history-msg ' + role);
@@ -1977,7 +1995,7 @@
       deleteButton.addEventListener('click', () => deleteHistory(id));
     } catch (err) {
       dom.historyDetail.innerHTML = '';
-      dom.historyDetail.append(el('div', 'muted pad', '鍔犺浇澶辫触锛? + err.message));
+      dom.historyDetail.append(el('div', 'muted pad', '鍔犺浇澶辫触锛' + err.message));
     }
   }
 
@@ -1993,13 +2011,13 @@
   }
 
   async function deleteHistory(id) {
-    if (!window.confirm('鍒犻櫎杩欐潯鍘嗗彶浼氳瘽锛熸鎿嶄綔涓嶅彲鎭㈠銆?)) return;
+    if (!window.confirm('鍒犻櫎杩欐潯鍘嗗彶浼氳瘽锛熸鎿嶄綔涓嶅彲鎭㈠銆')) return;
     try {
       await api('/api/history/' + encodeURIComponent(id), { method: 'DELETE' });
       dom.historyDetail.innerHTML = '';
       dom.historyDetail.append(el('div', 'muted pad', '閫夋嫨宸︿晶浼氳瘽鏌ョ湅'));
       await loadHistoryList();
-      toast('宸插垹闄ゅ巻鍙蹭細璇?);
+      toast('宸插垹闄ゅ巻鍙蹭細璇');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -2012,7 +2030,7 @@
     const rows = Array.from(dom.historyList.querySelectorAll('.history-item'));
     const allChecked = rows.length > 0 && rows.every((row) => state.selectedHistory.has(row.dataset.id));
     dom.btnHistorySelectAll.dataset.all = allChecked ? '1' : '0';
-    dom.btnHistorySelectAll.textContent = allChecked ? '鍙栨秷鍏ㄩ€? : '鍏ㄩ€?;
+    dom.btnHistorySelectAll.textContent = allChecked ? '鍙栨秷鍏ㄩ€' : '鍏ㄩ€';
   }
 
   function toggleSelectAllHistory() {
@@ -2030,14 +2048,14 @@
   async function deleteSelectedHistory() {
     const ids = Array.from(state.selectedHistory);
     if (!ids.length) return;
-    if (!window.confirm(`鍒犻櫎閫変腑鐨?${ids.length} 鏉″巻鍙蹭細璇濓紵姝ゆ搷浣滀笉鍙仮澶嶃€俙)) return;
+    if (!window.confirm(`鍒犻櫎閫変腑鐨?${ids.length} 鏉″巻鍙蹭細璇濓紵姝ゆ搷浣滀笉鍙仮澶嶃€`)) return;
     try {
       const result = await api('/api/history/batch-delete', {
         method: 'POST',
         body: JSON.stringify({ ids }),
       });
       const skipped = (result.skipped || []).length;
-      toast(`宸插垹闄?${(result.deleted || []).length} 鏉 +
+      toast(`宸插垹闄?${(result.deleted || []).length} 鏉` +
         (skipped ? `锛岃烦杩?${skipped} 鏉★紙鍚綋鍓嶄細璇濓級` : ''), 'ok');
       state.selectedHistory.clear();
       dom.historyDetail.innerHTML = '';
@@ -2065,7 +2083,7 @@
       dom.btnStop.disabled = true;
       try {
         await api('/api/cancel', { method: 'POST' });
-        toast('宸茶姹傚仠姝紝绛夊緟褰撳墠姝ラ缁撴潫鈥?);
+        toast('宸茶姹傚仠姝紝绛夊緟褰撳墠姝ラ缁撴潫鈥');
       } catch (err) {
         toast(err.message, 'error');
       } finally {
@@ -2114,7 +2132,7 @@
           '鈿?鏈浠诲姟灏嗚嚜鍔ㄦ壒鍑嗘墍鏈夋枃浠跺啓鍏ヤ笌 Shell 鍛戒护锛屼笉鍐嶉€愭璇㈤棶銆俓n\n'
           + '鈥?浠嶄粎闄?C:\\LocalAI\\workspace 鍐匼n'
           + '鈥?姣忔鑷姩鎵瑰噯鍐欏叆 logs\\auto_approve.log\n'
-          + '鈥?浠诲姟缁撴潫鍚庤嚜鍔ㄥけ鏁圽n\n纭畾寮€鍚悧锛?,
+          + '鈥?浠诲姟缁撴潫鍚庤嚜鍔ㄥけ鏁圽n\n纭畾寮€鍚悧锛',
         );
         if (!ok) {
           dom.autoApprove.checked = false;
@@ -2162,10 +2180,10 @@
           document.execCommand('copy');
           area.remove();
         }
-        copy.textContent = '宸插鍒?;
+        copy.textContent = '宸插鍒';
         setTimeout(() => { copy.textContent = '澶嶅埗'; }, 1500);
       } catch (err) {
-        toast('澶嶅埗澶辫触锛岃鎵嬪姩閫夋嫨鏂囨湰銆?, 'error');
+        toast('澶嶅埗澶辫触锛岃鎵嬪姩閫夋嫨鏂囨湰銆', 'error');
       }
     });
 
@@ -2216,8 +2234,8 @@
     setInterval(updateElapsed, 1000);
     setTimeout(() => {
       if (!state.gotSnapshot) {
-        setConn('offline', '鏈繛鎺?);
-        dom.composerStatus.textContent = '鏃犳硶杩炴帴 WebSocket锛岃纭鍚庣鏄惁杩愯銆?;
+        setConn('offline', '鏈繛鎺');
+        dom.composerStatus.textContent = '鏃犳硶杩炴帴 WebSocket锛岃纭鍚庣鏄惁杩愯銆';
       }
     }, 4000);
   }

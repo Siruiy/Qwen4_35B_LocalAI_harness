@@ -1888,6 +1888,7 @@ agent in one sitting and verifiable. Return ONLY a JSON array, no prose:
     # -- health ---------------------------------------------------------
     def check_models(self, timeout: float = 3.0) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
+        actual_models: dict[str, str] = {}
         for role, label, url, model in (
             ("executor", "Qwen4 35B", self.fast_url, self.fast_model),
             ("planner", "35B", self.planner_url, self.planner_model),
@@ -1900,6 +1901,19 @@ agent in one sitting and verifiable. Return ONLY a JSON array, no prose:
                 entry["online"] = True
                 entry["latency_ms"] = int((time.perf_counter() - started) * 1000)
                 entry["detail"] = json.dumps(data, ensure_ascii=False)[:200]
+                if base not in actual_models:
+                    try:
+                        model_data = http_json(f"{base}/v1/models", None, timeout=timeout)
+                        listed = model_data.get("data") or []
+                        if listed and isinstance(listed[0], dict) and listed[0].get("id"):
+                            actual_models[base] = str(listed[0]["id"])
+                    except Exception:
+                        # Keep the configured alias if the server omits the
+                        # OpenAI-compatible model listing endpoint.
+                        pass
+                actual = actual_models.get(base, model)
+                entry["model"] = actual
+                entry["label"] = actual
             except Exception as exc:
                 entry["online"] = False
                 entry["latency_ms"] = int((time.perf_counter() - started) * 1000)
